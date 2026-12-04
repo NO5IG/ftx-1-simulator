@@ -161,8 +161,14 @@ All in `sim/ftx1sim/panel.py`.
   each status frame are copied bit by bit to pins (`0x60403F54`, table `0x604D0D68`). In byte
   `0x1F` (built at `0xFFED19xx`) bits 4-6 are MAIN's lamp (P5.1 busy, P5.0 transmit, P5.3
   digital) and bits 0-2 SUB's (P6.14 busy, P6.12 transmit, P5.2 digital); byte `0x1E` is the
-  lamp around the dial: P6.4 (VFO), P6.9 (memory), P6.8 (clarifier), colours unknown. MAIN
-  blanks one side's group by a setting that was not followed. The LCD backlight is MTU2
+  lamp around the dial, four lines whose colours are not known: the VFO IND COLOR settings
+  (`0x1451+14092` for VFO, `+14094` for memory mode) pick P6.4 (value 0, the VFO default),
+  P6.5 (1) or P6.9 (2, the memory default), and P6.8 lit with the clarifier on. The BUSY bits
+  are MAIN's squelch-open flags (`0x8013DE` MAIN, `0x8013DD` SUB), which it only works out for a
+  receiver in an FM mode: in SSB, CW and AM a receiver's BUSY lamp stays off and its audio is
+  never muted by MAIN (`SQ0nnn;` still stores the setting). When the byte at `0x1451+15519` is
+  0 or 1 (it is 2 at power-on; a single-receiver mode, *inferred*) MAIN blanks the lamps of the
+  receiver that is not in use (`0xFFED1C2B`). The LCD backlight is MTU2
   channel 4 (`TGRD_4` of a period of 320: 124 at DIMMER 15).
 * **Layer blending** (`vdc5.py`). Three RGB565 layers: 0 opaque background, 1 and 2 blended
   over it with black keyed transparent. Bit 12 of a layer's `GRx_AB1` makes the rectangle of

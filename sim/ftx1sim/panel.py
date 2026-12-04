@@ -157,7 +157,11 @@ class Panel:
 
         def out(port, bit):
             return bool(p.latch[port] >> bit & 1) and not p.pm[port] >> bit & 1
-        ring = [name for name, bit in (("vfo", 4), ("clar", 8), ("memory", 9)) if out(6, bit)]
+        # The lamp around the dial has four lines, P6.4, P6.5, P6.9 and P6.8.  Which one MAIN
+        # lights in VFO and in memory mode is the VFO IND COLOR setting (settings memory 14092
+        # for VFO, 14094 for memory: value 0 -> P6.4, 1 -> P6.5, 2 -> P6.9, 3 -> none); P6.8 is
+        # what it lit with the clarifier on.  The names here are the power-on assignment.
+        ring = [name for name, bit in (("vfo", 4), ("alt", 5), ("clar", 8), ("memory", 9)) if out(6, bit)]
         return {
             "main_tx": out(5, 0), "sub_tx": out(6, 12), "main_busy": out(5, 1), "sub_busy": out(6, 14),
             "main_digital": out(5, 3), "sub_digital": out(5, 2),
