@@ -109,9 +109,9 @@ the SPA-1 and tuners, battery operation.
 button per key and a pair of arrows per knob, PTT, and a CAT box whose replies go to the log.
 `--cat-port N` also offers the CAT port as a raw TCP stream on 127.0.0.1.
 
-The page is drawn after the radio, with the keys where they are on it. Ten of the fourteen keys
-were confirmed by what they do; PMG, M>V, QMB and BACK are placed by their position in the key
-matrix (`sim/ftx1sim/panel.py`). A long press of the power/LOCK key (right-click) switches the
+The page is drawn after the radio, with the keys where they are on it. Every key was confirmed by
+what it does ([docs/ui-tour.md](docs/ui-tour.md)); only the long press of PMG (primary watch)
+could not be told from its short press. A long press of the power/LOCK key (right-click) switches the
 radio off as the firmware does it, and a press switches it on again with its settings.
 
 ## The command line
@@ -156,9 +156,10 @@ changed in the running radio to try a patch before building a file.
 * [docs/ui-tour.md](docs/ui-tour.md) lists the screens that were walked and what each key does.
 * A MAIN update from the card goes through a model of the RX chip's built-in boot program
   (`system/rxboot.py`; the protocol is in [docs/firmware-update.md](docs/firmware-update.md)): a
-  cut-down file is erased, programmed and verified without a packet error
-  (`system/t_fwupdate_main.py`). Installing the whole image that way takes about 330 simulated
-  seconds, some two hours of real time; for everyday work run a patched MAIN with `--main FILE`.
+  whole patched image was installed that way to `Finished` with no packet error, every record
+  of the file found in the flash afterwards, and the radio restarted on it
+  (`system/t_fwupdate_main.py --full`). That takes 343 simulated seconds, about an hour and a half
+  of real time, so the test's default is a cut-down file and everyday work uses `--main FILE`.
 * Not exercised: MEM LIST save and load, MENU LOAD, FORMAT, screen capture, the APRS list screens,
   updating the DSP, SDR and option units.
 * Timing is exact and repeatable (virtual time counts executed instructions), but the processor

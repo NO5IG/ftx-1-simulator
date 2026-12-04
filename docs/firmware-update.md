@@ -119,6 +119,12 @@ What was seen running it:
   stops at the bad record was not run.
 * After `Finished` the display pulses reset with the mode pin low and MAIN starts the new program
   at once (`Radio.main_restarts` counts it).
+* The complete update was run (`t_fwupdate_main.py --full`): `Finished` after 343 simulated
+  seconds (an hour and a half of real time), no packet with an error, all 67 572 records of the
+  file found in the flash, and the restarted radio runs the new program and answers CAT. The
+  file used changes the model name at `FFE80D8D`; the opening screen went on saying `FTX-1`,
+  because MAIN keeps that name in its settings memory (`0x36E7`) and shows the saved copy. With
+  the settings memory blank the same flash shows the new name.
 
 ## DISPLAY: its own serial flash
 

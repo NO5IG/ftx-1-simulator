@@ -115,7 +115,18 @@ if not FULL:
 r2 = fwupdate.reboot(r)
 r2.run(4.0)
 opening = [t for t, *_ in r2.disp.fonts.last[:2]]
-print("after the restart the opening screen says", opening, "and CAT says", r2.cat("ID;"))
+ident = r2.cat("ID;")
+print("after the restart MAIN's flash has", r2.main.read(0xFFE80D8D, 5), "CAT says", ident, "and the opening screen says", opening)
+assert r2.main.read(0xFFE80D8D, 5) == b"FTX-9" and ident == "ID0840;"
+# MAIN keeps the model name in its settings memory (0x36E7) and shows that copy, so with the
+# settings carried over the screen still has the old name; after a reset it has the new one.
+if r2.sd:
+    r2.eject_sd()
+r3 = fwupdate.reboot(r2, nvram=None)
+r3.run(4.0)
+opening = [t for t, *_ in r3.disp.fonts.last[:2]]
+print("with the settings memory blank the opening screen says", opening)
 assert "FTX-9" in opening
+r2 = r3
 r2.eject_sd()
 print("ok")

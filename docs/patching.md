@@ -84,6 +84,12 @@ two runs comes from your patch, not from the host.
     python3 tools/ftx1_fw.py info firmware/*.SFL
     python3 tools/ftx1_fw.py patch firmware/FTX-1_MAIN_V0113.SFL out/FTX-1_MAIN_V0114.SFL \
         FFE80D8D=4654582D39 --version V01-14
+
+(That patch changes the model name MAIN sends for the opening screen from FTX-1 to FTX-9. MAIN
+copies the name into its settings memory at the first power-on and shows the saved copy from then
+on, so the change is only visible with a blank settings memory: the command line's default, or
+`--factory-reset` on the web server. A reminder that defaults patched in the code do not reach a
+radio that already has settings.)
     python3 tools/ftx1_fw.py unpack FILE.SFL image       # and `pack image OUT.SFL --like ORIGINAL.SFL`
 
 `patch` takes run-time addresses (`FFE80000...` for MAIN, `60400000...` for DISPLAY), rewrites
