@@ -1,0 +1,11 @@
+__pycache__/
+*.so
+*.o
+result
+result-*
+work/dis/
+sdcard/
+*.zip
+decoded/*.flat
+work/patch*.py
+main/rx/gen/
