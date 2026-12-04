@@ -33,6 +33,10 @@ On the page:
 * Hold `PTT`: the radio transmits (`TX;` answers `TX2;`) and the CAT meters read the selected
   power into the chosen SWR (`RM5;` is 67 for 10 W). The needle on the LCD moves less than that
   suggests; how the display scales it has not been worked out.
+* Put carriers on the air in the "On the air" card (one per line: frequency in Hz, level in dBm,
+  optionally a tone in Hz for AM/FM) and tune to them: they show on the scope, move the S-meter,
+  and "Receive audio" plays what a receiver set as MAIN has set it would make of them. The audio
+  is a stand-in (`system/audio.py`), not the radio's DSP.
 * Type CAT commands: `FA014250000;`, `MD02;`, `RM5;`, `PC;`.
 
 From the command line (times are virtual seconds; leave four for the boot):
@@ -41,6 +45,7 @@ From the command line (times are virtual seconds; leave four for the boot):
     python3 system/cosim.py --turn 4:dial:100 --cat 5:FA
     python3 system/cosim.py --tap 4:600,110 --seconds 6 --screenshot tap.png
     python3 system/cosim.py --ptt 4:2 --cat 5:RM5 --cat 5.3:RM6 --seconds 7
+    python3 system/cosim.py --station 6999000:-73 --cat 4:AG0200 --seconds 8 --wav rx.wav    # a 1 kHz tone in LSB
     python3 system/cosim.py --list
 
 ## From Python

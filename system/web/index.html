@@ -164,9 +164,14 @@
     </div>
     <div class="card">
       <h2>On the air</h2>
-      <textarea id="stations" placeholder="one carrier per line: frequency in Hz, level in dBm&#10;7010000 -73&#10;145500000 -53"></textarea>
+      <textarea id="stations" placeholder="one carrier per line: frequency in Hz, level in dBm, and optionally a modulating tone in Hz for AM / FM&#10;7010000 -73&#10;145500000 -53 1000"></textarea>
       <div class="row"><button id="setstations">Set</button><button id="near">Three near the MAIN dial</button><button id="clearstations">Clear</button></div>
-      <div class="hint">Carriers appear on the band scope and move the S-meter of a receiver tuned to them (S9 is −73 dBm). No audio.</div>
+      <div class="hint">Carriers appear on the band scope, move the S-meter of a receiver tuned to them (S9 is −73 dBm) and can be heard.</div>
+    </div>
+    <div class="card">
+      <h2>Receive audio</h2>
+      <div class="row"><button id="play5">Play the last 5 s</button><button id="follow">Listen as it arrives</button><span class="hint" id="austate"></span></div>
+      <div class="hint">A stand-in, not the radio's DSP (which is not emulated): tones for the stations inside the filter, as the mode, filter, volume and squelch MAIN has set make them. The radio runs slower than real time, so "as it arrives" plays in bursts.</div>
     </div>
     <div class="card">
       <h2>microSD card</h2>
@@ -256,10 +261,35 @@ const cw = $('cwkey'); const setKey = d => { cw.classList.toggle('down', d); pos
 cw.addEventListener('pointerdown', () => setKey(true));
 cw.addEventListener('pointerup', () => setKey(false));
 cw.addEventListener('pointerleave', () => { if (cw.classList.contains('down')) setKey(false); });
+$('play5').onclick = () => new Audio('/audio.wav?seconds=5&' + Date.now()).play().catch(() => {});
+let following = false, auNext = null, auCtx = null, auHead = 0;
+async function followLoop() {
+  while (following) {
+    try {
+      const resp = await fetch('/audio/stream' + (auNext === null ? '' : '?since=' + auNext));
+      const buf = await resp.arrayBuffer();
+      auNext = +resp.headers.get('X-Audio-Next');
+      const pcm = new Int16Array(buf);
+      if (pcm.length) {
+        const ab = auCtx.createBuffer(1, pcm.length, 8000), ch = ab.getChannelData(0);
+        for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 32768;
+        const src = auCtx.createBufferSource(); src.buffer = ab; src.connect(auCtx.destination);
+        auHead = Math.max(auHead, auCtx.currentTime + 0.05); src.start(auHead); auHead += ab.duration;
+        $('austate').textContent = `${(pcm.length / 8000).toFixed(1)} s received`;
+      }
+    } catch (e) { $('austate').textContent = 'no audio'; }
+    await new Promise(r => setTimeout(r, 1500));
+  }
+}
+$('follow').onclick = () => {
+  following = !following; $('follow').classList.toggle('down', following);
+  if (following) { auCtx = auCtx || new (window.AudioContext || window.webkitAudioContext)(); auCtx.resume(); auNext = null; auHead = 0; followLoop(); }
+  else $('austate').textContent = '';
+};
 $('sdin').onclick = () => post({type:'sd', action:'insert', path:$('sdpath').value});
 $('sdout').onclick = () => post({type:'sd', action:'eject'});
 const sendStations = () => {
-  const list = $('stations').value.split('\n').map(l => l.trim().split(/[\s,]+/)).filter(p => p.length >= 2 && !isNaN(+p[0]) && !isNaN(+p[1])).map(p => ({hz:+p[0], dbm:+p[1]}));
+  const list = $('stations').value.split('\n').map(l => l.trim().split(/[\s,]+/)).filter(p => p.length >= 2 && !isNaN(+p[0]) && !isNaN(+p[1])).map(p => ({hz:+p[0], dbm:+p[1], tone: p.length > 2 && !isNaN(+p[2]) ? +p[2] : 0}));
   post({type:'stations', stations:list});
 };
 $('setstations').onclick = sendStations;

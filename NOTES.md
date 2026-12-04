@@ -219,4 +219,5 @@ from RAM `3C7BB` (getter `0xFFEA46A0`), which is filled in at run time.
 5. The display's eight A/D channels, the BUSY/TX LEDs and the backlight PWM; the radio's own font.
 6. The EEPROM header (region and version), battery operation, the temperature scale.
 7. The external-unit bus replies, SCI7 and SCI9.
-8. Emulating the DSP unit itself: a Cortex-M33 and a HiFi4 core.
+8. Emulating the DSP unit itself: a Cortex-M33 and a HiFi4 core. Until then the receive audio
+   is a stand-in built on the registers MAIN writes (`system/audio.py`).

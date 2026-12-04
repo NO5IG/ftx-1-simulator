@@ -16,8 +16,9 @@ The LCD, the menus, the meters, CAT and the settings memory are the firmware's o
 
 It is at an earlier stage than the FTDX10 simulator.
 Two of the radio's processors run; the DSP unit and the SDR unit are behavioural stand-ins:
-carriers you put "on the air" show on the band scope and move the S-meters, but **there is no
-receive or transmit audio**.
+carriers you put "on the air" show on the band scope, move the S-meters and can be heard, but the
+audio is the simulator's own (a stand-in receiver that follows the mode, filter, volume and
+squelch MAIN sets), **not the radio's DSP**, and there is no transmit audio.
 It is a tool for learning how the radio works, not a way to operate one: it runs at about a quarter
 of real time.
 
@@ -94,13 +95,14 @@ Stand-ins:
 | `DspUnit` (`system/units.py`) | the DSP unit | stores register writes on SCI4, answers reads (version `0110`, ready bit), and sends the status stream on SCI9 that carries both S-meter levels. Decodes mode, filter edges, RF gain |
 | `SdrUnit` | the SDR unit | the same protocol on SCI5 (version `0106`); decodes frequency, bandwidth, band, scope span and receiver |
 | `Air` | the antenna | `radio.stations = [[Hz, dBm], ...]`: a carrier inside a receiver's passband sets that receiver's level (S9 = -73 dBm, noise floor -107 dBm); MAIN is deaf while transmitting |
+| `ReceiverAudio` (`system/audio.py`) | the receive audio the DSP unit makes | 8 kHz mono: each station inside a receiver's filter as the tone the selected detector would give (SSB offset from the dial, CW pitch, AM/FM modulation), noise, the volume and muting MAIN applies, CW sidetone. Nothing of Yaesu's signal processing |
 | `ScopeSource`, `AudioScopeSource` (`system/scope.py`) | the scope data the units send the display | band-scope lines with the stations at their offsets for the selected span and receiver; audio-spectrum and oscilloscope frames (noise unless given tones) |
 | `board.pa_feedback` | power amplifier and antenna | forward, reflected, drain-current, ALC and supply levels on MAIN's analog inputs: the selected power into a load of the chosen SWR |
 | `I2CRegs` at 0x44 | a volume chip | stores what MAIN writes (register 1 follows the MAIN AF gain) |
 | `SpiFlash` | the serial settings memory | a 256 KiB serial EEPROM model |
 | `FontSubstitute` | the scalable font in the radio's flash, which the update package does not contain | draws the firmware's strings where the firmware puts them, in DejaVu Sans Condensed Bold. Soft-key legends, mode names, pop-ups and menu text therefore do not have Yaesu's letter shapes |
 
-Not present: audio of any kind, USB, Bluetooth, GPS,
+Not present: the DSP unit's own audio processing, transmit audio and the microphone, USB, Bluetooth, GPS,
 the SPA-1 and tuners, battery operation.
 
 ## The web front panel

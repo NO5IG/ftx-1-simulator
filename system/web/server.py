@@ -9,6 +9,8 @@ HTTP threads only read snapshots it publishes and queue inputs for it.
     GET  /            the page
     GET  /state       JSON: time, speed, transmit state, log
     GET  /lcd.png     the LCD as the DISPLAY firmware last drew it
+    GET  /audio.wav   the last seconds of receive audio (?seconds=N); a stand-in, see system/audio.py
+    GET  /audio/stream?since=N   raw 16-bit 8 kHz mono PCM from sample N (headers X-Audio-Start, X-Audio-Next)
     POST /input       one JSON action, see Sim.apply()
 
 --cat-port N offers the radio's CAT port as a raw TCP stream on 127.0.0.1:N
@@ -28,6 +30,7 @@ import signal
 import sys
 import threading
 import time
+import wave
 import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -38,6 +41,10 @@ sys.path.insert(0, os.path.dirname(HERE))
 from cosim import Radio                            # noqa: E402
 sys.path.insert(0, HERE)
 from catport import CatPort                        # noqa: E402
+import audio as audio_model                        # noqa: E402  (system/audio.py: the receive-audio stand-in)
+
+AUDIO_RATE = audio_model.RATE
+AUDIO_KEEP = 30                 # seconds of receive audio kept for the page
 
 
 class Sim(threading.Thread):
@@ -62,6 +69,8 @@ class Sim(threading.Thread):
         self.releases = []                  # (virtual time, callback)
         self.speed = 0.0
         self.radio = None
+        self.audio_tail = b""               # the last AUDIO_KEEP seconds of receive audio (16-bit mono PCM)
+        self.audio_end = 0                  # index of the sample after it
         self.stations = []                  # carriers on the air: [Hz, dBm]
         self.sd_path = None                 # directory in the microSD slot
         self.off = False                    # the radio has switched itself off
@@ -121,7 +130,8 @@ class Sim(threading.Thread):
                 self.sd_path = path
                 self.say(f"microSD card inserted: {path} ({len(r.sd.files())} files); the radio is busy with it for a while")
         elif kind == "stations":
-            self.stations = [[float(s["hz"]), float(s["dbm"])] for s in a["stations"]]
+            self.stations = [[float(s["hz"]), float(s["dbm"])] + ([float(s["tone"])] if s.get("tone") else [])
+                             for s in a["stations"]]
             r.stations = self.stations
             self.say(f"{len(self.stations)} station(s) on the air")
         elif kind == "antenna":
@@ -191,11 +201,15 @@ class Sim(threading.Thread):
             "cat_tcp": self.cat_tcp.public(),
             "log": list(self.log),
         }
+        state["audio"] = {"samples": r.audio.samples, "rate": AUDIO_RATE}
+        tail = r.audio.tail(AUDIO_KEEP)
         with self.lock:
             if png:
                 self.lcd_png = png
                 self.lcd_frame += 1
             self.state = state
+            self.audio_tail = tail
+            self.audio_end = r.audio.samples
 
     def run(self):
         while True:
@@ -298,6 +312,35 @@ class Handler(BaseHTTPRequestHandler):
             with sim.lock:
                 body = json.dumps(sim.state).encode()
             self._send(200, "application/json", body)
+        elif path == "/audio.wav":
+            # the last seconds of receive audio, as a file a browser can play
+            q = self.path.partition("?")[2]
+            seconds = min(AUDIO_KEEP, max(0.5, float(dict(p.split("=") for p in q.split("&") if "=" in p).get("seconds", 5))))
+            with sim.lock:
+                pcm = sim.audio_tail[-int(seconds * AUDIO_RATE) * 2:]
+            buf = io.BytesIO()
+            with wave.open(buf, "wb") as w:
+                w.setnchannels(1); w.setsampwidth(2); w.setframerate(AUDIO_RATE)
+                w.writeframes(pcm)
+            self._send(200, "audio/wav", buf.getvalue())
+        elif path == "/audio/stream":
+            # raw PCM from sample `since` on, for a player that keeps up with the radio
+            q = self.path.partition("?")[2]
+            since = dict(p.split("=") for p in q.split("&") if "=" in p).get("since")
+            with sim.lock:
+                tail, end = sim.audio_tail, sim.audio_end
+            first = end - len(tail) // 2
+            start = end if since is None else max(first, min(int(since), end))
+            body = tail[(start - first) * 2:]
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("X-Audio-Start", str(start))
+            self.send_header("X-Audio-Next", str(end))
+            self.send_header("X-Audio-Rate", str(AUDIO_RATE))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
         elif path == "/lcd.png":
             with sim.lock:
                 body = sim.lcd_png
