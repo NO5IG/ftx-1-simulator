@@ -151,6 +151,7 @@ class Machine:
         self.inline_svc = False        # see _intr
         self._svc_storm = 0
         self._cycles = 0
+        self._idle_rem = 0             # idle-loop instructions owed (see _idle_skip)
         self._ticking = ()             # devices that have a tick() of their own
         self._nticking = 0             # len(self.devices) when _ticking was built
 
@@ -335,13 +336,41 @@ class Machine:
         self._wr(UC_ARM_REG_R0, r0 - laps)
         return count - 6 * laps
 
+    def _idle_skip(self, cpsr):
+        """At the top of the idle loop with no tick pending: do a whole slice
+        of laps by arithmetic and say so.  Entering the emulator costs far
+        more than the handful of instructions an idle slice executes, and the
+        display idles most of the time, so this is where the time went.
+        After k laps the state at the top of the loop is r0 less k, r1 zero
+        and the flags of the last `cmp r0, #0`."""
+        rd = self._rd
+        off = (rd(UC_ARM_REG_R4) & ~0x40000000) - RAM_BASE
+        if not 0 <= off < RAM_SIZE or self.ram[off]:
+            return False
+        # a slice is not a whole number of laps: the odd instructions are
+        # carried over, so the count stays exact and every slice the same length
+        k, rem = divmod(self.slice + self._idle_rem, 6)
+        r0 = rd(UC_ARM_REG_R0)
+        if r0 < k + 2 or (r0 ^ (r0 - k - 1)) & 0x80000000:
+            return False
+        self._idle_rem = rem
+        self._wr(UC_ARM_REG_R0, r0 - k)
+        self._wr(UC_ARM_REG_R1, 0)
+        flags = 0x20000000 | ((r0 - k + 1) & 0x80000000)        # C set, Z clear, N from the value compared
+        if cpsr & 0xF0000000 != flags:
+            self._wr(UC_ARM_REG_CPSR, (cpsr & 0x0FFFFFFF) | flags)
+        return True
+
     def step_slice(self):
         uc, rd = self.uc, self._rd
+        advance = self.slice
         for _ in range(32):
             pc = rd(UC_ARM_REG_PC)
             cpsr = rd(UC_ARM_REG_CPSR)
             if cpsr & 0x20:
                 pc |= 1
+            if pc == self.IDLE_A and _ == 0 and self._idle_pcs and self._idle_skip(cpsr):
+                break
             self._kick = False
             if cpsr & 0x40 and cpsr & 0x1F != 0x11:     # see _nmfi
                 self._wr(UC_ARM_REG_CPSR, cpsr & ~0x40)
@@ -356,7 +385,17 @@ class Machine:
             count = self.slice
             if self.IDLE_A <= pc <= self.IDLE_H:
                 count = self._idle_laps(pc, cpsr, count)
+                if count != self.slice and _ == 0:
+                    # stop at the top of the loop, so that the next slice can be skipped whole
+                    order = (self.IDLE_A, self.IDLE_B, self.IDLE_C, self.IDLE_F, self.IDLE_G, self.IDLE_H)
+                    trim = (order.index(pc) + count) % 6
+                    count -= trim
+                    self._idle_rem += trim              # owed to the next skipped slice
             try:
+                # Unicorn's instruction limit hooks every instruction and is what
+                # makes busy display code slow (about 50 M instructions a second),
+                # but it is the only exact one: a stop asked for from a block hook
+                # is not seen until the next unchained jump, so loops overrun.
                 uc.emu_start(pc, 0xFFFFFFFF, count=count)
             except UcError as e:
                 if not self.stopped:
@@ -383,7 +422,7 @@ class Machine:
                 continue
             self._svc_storm = 0
             break
-        self.insns += self.slice
+        self.insns += advance
         now = self.now
         if self._nticking != len(self.devices):
             self._nticking = len(self.devices)
