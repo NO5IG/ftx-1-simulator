@@ -14,6 +14,7 @@ test:
 	python3 system/t_scope.py
 	python3 system/t_fwupdate.py
 	python3 system/t_sdcard.py
+	python3 system/t_storage.py
 	python3 system/t_memory.py
 	python3 system/t_extbus.py
 	python3 system/t_snapshot.py

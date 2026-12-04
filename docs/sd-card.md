@@ -20,14 +20,19 @@ directory.
 
 FUNC knob held, FWD twice, EXTENSION SETTING, SD CARD. The list is longer than the page; the
 arrow at the lower right (747, 445) scrolls it: MEM LIST LOAD, MEM LIST SAVE, MENU LOAD,
-MENU SAVE, INFORMATIONS, FIRMWARE UPDATE (and further entries below).
+MENU SAVE, INFORMATIONS, FIRMWARE UPDATE, FORMAT. The first touch after FILE SAVED
+only closes the message (`system/t_storage.py` drives all of these).
 
 | item | result in the simulator |
 |---|---|
 | INFORMATIONS | `FREE SPACE : 62.9 MB`, `CAPACITY : 62.9 MB` |
 | MENU SAVE | "Searching files...", a file list with NEW and BACK, a keyboard with the default name `2026_12_03_00` (from the clock), ENT, "PROCESSING", "SAVING", "FILE SAVED"; `FTX-1/Menu/2026_12_03_00.dat` (101 592 bytes) appears in the host directory |
 | FIRMWARE UPDATE | the update page lists the five targets with the version found on the card; a DISPLAY file repacked by `tools/ftx1_fw.py` is shown as `Ready` ([firmware-update.md](firmware-update.md)) |
-| MEM LIST SAVE, the two LOAD items, FORMAT | not tried |
+| MENU LOAD | the file list, touch the file (295, 64), `OVERWRITE?` with OK (315, 257) / CANCEL, "LOADING", "PROCESSING", "FILE LOADED"; the settings are back within 3 s (keyer speed and CW pitch checked; AF gain and squelch are not in the file), and some 10 s later the radio restarts itself |
+| MEM LIST SAVE | as MENU SAVE, but the write takes about 18 s ("PROCESSING", "SAVING", "FILE SAVED"); `FTX-1/MemList/<date>.dat`, same format and size as a Menu file with the kind `MemList` (`ftx1_backup.py verify` accepts it) |
+| MEM LIST LOAD | as MENU LOAD, about 26 s; a channel name changed after the save is back |
+| FORMAT | the last item (two presses of the scroll arrow, DONE at 638, 366): `FORMAT SD CARD` with OK (520, 447) / CANCEL, "Now format in progress...", "FORMAT COMPLETED" within 2 s. Files already copied to the host directory stay there |
+| screen capture | not found: `I:\FTX-1\Capture\20%02d%02d%02d_%02d%02d%02d.bmp` is written by `0x604616EC`, called from one place (`0x60442B3C`) in the handler of a message from MAIN; what makes MAIN send it was not found |
 
 ## Backup files
 
