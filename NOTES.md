@@ -79,7 +79,7 @@ for an answer and repeats the command if none comes.
 | port | finding |
 |---|---|
 | SCI3 (38400), SCI0 (4800) | both answer CAT. With the RTS and DTR inputs on port C they look like the two ports of a USB serial bridge (*inferred*) |
-| SCI2 (115200) | `EXT0VE0;` at power-on: a CAT-framed bus to external units, with prefixes `EXT2`-`EXT5` and `EXTX`; the display names SPA-1, FC-80 and FC-90. Silence means nothing attached |
+| SCI2 (115200) | The accessory bus to an external unit (SPA-1, FC-80, FC-90), CAT-like text: `EXT0VE0;` enquiry when the detect line P5.0 is low, then `EXT<address>...;`. Off unless `Radio(ext=...)`; see `system/extbus.py` |
 | SCI6 | I2C master. One chip at 0x44: register 1 follows the MAIN AF gain (`AG0000` 0x00, `AG0100` 0x61, `AG0255` 0x77), register 2 is written alongside; both are zeroed on transmit |
 | SCI7 (115200) | off at power-on; a `+VER=` string suggests an AT-command module, probably Bluetooth (*inferred*) |
 | SCI9 (468750) | the status stream with the received levels, see above |
@@ -202,6 +202,22 @@ from RAM `3C7BB` (getter `0xFFEA46A0`), which is filled in at run time.
   alone enters memory mode, M>V copies to the VFO, M>V held is memory tune. CAT: `MR0000n;`
   reads (`MR00002014250000+000000210000;`), `MC00000n;` selects a channel in memory mode,
   `MT0000n<12 chars>;` reads or writes the name, `MZ`, `VM0;`. QMB held stores, QMB recalls.
+
+* **External units** (`system/extbus.py`, `system/t_extbus.py`; `Radio(ext="3")` or
+  `Radio(spa1=True)`). Verified by answering MAIN: with P5.0 low MAIN sends `EXT0VE0;` (again
+  every 3 s), and a unit that answers `EXT<a>VE0hhhh;`, then `VE1` (version), `VE8` (model:
+  `D73X` is address 3, `D74X` 2, `E11X` 4) and `VE9` (a 16-bit word) is marked attached
+  (`0x1451+15523` / `15524` / `15525`, `0x80130C+201`); MAIN then sends `EXT<a>FA...;`,
+  `EXT<a>ST...;`, polls `EXT3RM0;`, and SOFT VERSION shows the unit's version as `OPT`.
+  Frames from a unit are accepted only with its address (filter `0xFFEB0136`, dispatcher
+  `0xFFF346AB`, commands AD AJ EI FC MR RM TG VE). *Inferred*: address 3 is the SPA-1 (it is
+  the one sent frequency, tuner and meter commands). Its `VE9` word matters: with `15C3`,
+  `D8B1` or `F837` and the configuration code in settings bytes 265-266 equal to `4380`, MAIN
+  rewrites the code to `25BA` (`0xFFF34E5A`, `0xFFEC85F6`) and restarts the radio; in the
+  simulator the display then restarts again every few seconds, so the stand-in answers `0000`
+  by default (`Radio(ext={"address": "3", "word9": "15C3"})` to see the other). The code at
+  265-266 is read in some sixty places and looks like the radio's variant (power class /
+  band plan); what `25BA` selects was not followed.
 
 ## 4. Things the emulation had to get right
 

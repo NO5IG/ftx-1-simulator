@@ -39,7 +39,7 @@ def firmware_image(image, default):
 
 class Radio:
     def __init__(self, verbose=False, disp_ips=DISPLAY_IPS, trace=False, nvram=None, sd=None,
-                 main_image=None, display_image=None, display_flash=None, main_flash=None):
+                 main_image=None, display_image=None, display_flash=None, main_flash=None, ext=None, spa1=False):
         """nvram: contents of MAIN's settings memory (None or empty: blank, which
         the firmware treats as a first power-on and fills with defaults);
         sd: a directory to put in the microSD slot;
@@ -51,8 +51,13 @@ class Radio:
         slot and no display_image is given, that application is run: this
         stands in for the first-stage loader, which is not in the update files;
         main_flash: MAIN's memory as an update through the chip's boot program
-        left it: a list of (address, bytes), see fwupdate.UpdateHardware."""
-        self.ctor_args = dict(disp_ips=disp_ips, trace=trace, main_image=main_image, display_image=display_image)
+        left it: a list of (address, bytes), see fwupdate.UpdateHardware;
+        ext: an external unit on MAIN's accessory bus, by its bus address ('3',
+        '2' or '4'), or a dict of extbus.ExternalUnit's arguments; spa1=True is
+        ext='3'."""
+        self._ext = ext or ("3" if spa1 else None)
+        self.ext = None                     # extbus.ExternalUnit, if one is attached
+        self.ctor_args = dict(disp_ips=disp_ips, trace=trace, main_image=main_image, display_image=display_image, ext=self._ext)
         self.display_slot = None            # the flash slot the display was started from, if any
         if display_flash is not None and display_image is None:
             import fwupdate
@@ -106,6 +111,11 @@ class Radio:
         self.dsp = self.reg4 = DspUnit("dsp", self.main.sci[4], now, status_port=self.main.sci[9])
         self.sdr = self.reg5 = SdrUnit("sdr", self.main.sci[5], now)
         self.air = Air(self)                # radio.stations: [[Hz, dBm], ...]
+        if self._ext:
+            import extbus
+            start = self.main.now
+            opts = dict(self._ext) if isinstance(self._ext, dict) else {"address": self._ext}
+            self.ext = extbus.ExternalUnit(self.main.sci[2], self.main.ports, now, ready_after=start + 1.0, **opts)
         self.air.stations = stations
 
     def _wire(self, name, msci, dscif):

@@ -45,7 +45,7 @@ import zlib
 import numpy as np
 import unicorn
 
-OURS = ("ftx1sim", "ftx1main", "cosim", "units", "scope", "audio", "rxboot", "fwupdate", "board", "__main__")
+OURS = ("ftx1sim", "ftx1main", "cosim", "units", "scope", "audio", "rxboot", "fwupdate", "board", "extbus", "__main__")
 NOT_NODES = ("RX",)                         # the C core's binding: nothing but library handles
 PRIMITIVE = (type(None), bool, int, float, str, bytes, complex)
 DEEP = (random.Random, np.random.Generator, np.random.RandomState, datetime.datetime, datetime.date,
