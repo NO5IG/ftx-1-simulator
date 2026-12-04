@@ -47,6 +47,9 @@
       # shell disassembles those.)  Nothing here is needed to build or run.
       binutils = pkgs: {
         rx-binutils = pkgs.callPackage ./nix/cross-binutils.nix { target = "rx-elf"; };
+        # for the DSP unit's HiFi4 program: the generic Xtensa core only, so the
+        # base instructions disassemble and the HiFi ones show as unknown
+        xtensa-binutils = pkgs.callPackage ./nix/cross-binutils.nix { target = "xtensa-elf"; };
       };
 
       # The radio's own scalable font is not in the update package; the display
