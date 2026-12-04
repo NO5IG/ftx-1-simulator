@@ -191,6 +191,18 @@ byte sum of the image and nothing in MAIN was seen to verify it.
 MAIN's CAT identification (`ID0840;`) is not a constant in the code: the reply copies a string
 from RAM `3C7BB` (getter `0xFFEA46A0`), which is filled in at run time.
 
+* **Memory channels** (`system/t_memory.py`, verified). Channel *n* is an 89-byte record in the
+  settings memory at `0x70D6 + 89 * (n - 1)` (RAM copy at `0x1451 +` that), all `FF` while
+  empty; channel 1 is written with 7.000 MHz LSB at the first power-on. Byte 0: low nibble =
+  mode (CAT `MD` code less one: 0 LSB, 1 USB, 3 CW), high nibble `2` (not followed); bytes
+  1-54 are the copied per-mode operating settings (not followed); bytes 55-58 the frequency in
+  hertz, big-endian; bytes 59-82 the 12-character name as UTF-16 big-endian, space padded.
+  The write is on the EEPROM within 3 s. From the panel: V/M held opens the list (rows at y =
+  243, 309, 375, 441), touching a row selects it, V/M held again writes the VFO there; V/M
+  alone enters memory mode, M>V copies to the VFO, M>V held is memory tune. CAT: `MR0000n;`
+  reads (`MR00002014250000+000000210000;`), `MC00000n;` selects a channel in memory mode,
+  `MT0000n<12 chars>;` reads or writes the name, `MZ`, `VM0;`. QMB held stores, QMB recalls.
+
 ## 4. Things the emulation had to get right
 
 * **Double-buffered serial transmit.** An SCI has a holding register and a shift register, so a
