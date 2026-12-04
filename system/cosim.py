@@ -78,6 +78,8 @@ class Radio:
         import scope
         self.scope = scope.ScopeSource(self)            # band scope frames to the display (stands in for the SDR unit)
         self.afscope = scope.AudioScopeSource(self)     # audio scope frames (stands in for the DSP unit)
+        import audio
+        self.audio = audio.ReceiverAudio(self)          # receive audio (a stand-in: the DSP unit is not emulated)
         import fwupdate
         self.fw = fwupdate.UpdateHardware(self)         # the display's reset and boot-mode lines to MAIN
         if sd:
@@ -259,6 +261,7 @@ class Radio:
                 self.dsp.tick(m.now)
                 self.scope.tick(d.now)
                 self.afscope.tick(d.now)
+                self.audio.tick(d.now)
                 if self.sd and not self._n & 0xFFF:
                     self.sd.poll()
         return d.stopped or self.main.stopped
@@ -300,12 +303,16 @@ def main():
                     "(default: start blank, as after a full reset, and keep nothing)")
     ap.add_argument("--main", metavar="FILE", help="MAIN firmware to run instead of the stock image (.SFL or S-records)")
     ap.add_argument("--display", metavar="FILE", help="DISPLAY firmware to run instead of the stock image (.SFL or raw)")
+    ap.add_argument("--station", action="append", default=[], metavar="HZ:DBM[:TONE]",
+                    help="a carrier on the air, e.g. 7001000:-73 (S9); TONE is its modulation in Hz for AM and FM")
+    ap.add_argument("--wav", metavar="FILE", help="write the receive audio (a stand-in, see system/audio.py) at exit")
     ap.add_argument("--list", action="store_true", help="list the keys and knobs and exit")
     args = ap.parse_args()
     nv = None
     if args.nvram and os.path.exists(args.nvram):
         nv = open(args.nvram, "rb").read()
     r = Radio(trace=args.trace, nvram=nv, sd=args.sd, main_image=args.main, display_image=args.display)
+    r.stations = [[float(x) for x in s.split(":")] for s in args.station]
     if args.list:
         print("keys: ", " ".join(sorted(r.keys())))
         print("knobs:", " ".join(r.knobs()))
@@ -362,6 +369,8 @@ def main():
             print(f"MAIN sci{ch} {sc.baud():.0f} baud, sent {sc.tx_count} bytes", file=sys.stderr)
     if r.sd:
         r.eject_sd()
+    if args.wav:
+        print(f"wrote {r.audio.save_wav(args.wav)} audio samples to {args.wav}", file=sys.stderr)
     if args.screenshot:
         r.disp.lcd[0].screenshot(args.screenshot)
     if args.nvram:

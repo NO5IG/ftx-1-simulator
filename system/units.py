@@ -104,7 +104,7 @@ class SdrUnit(RegLink):
     frequencies have to be taken from MAIN (Air does that)."""
 
     BANDS = {6: "1.8", 9: "3.5", 0x0D: "7", 8: "14", 0x25: "50", 0x28: "VHF/UHF"}
-    DETECTOR = {5: "SSB", 1: "CW", 7: "AM", 8: "FM"}
+    DETECTOR = {5: "SSB", 4: "SSB", 1: "CW", 7: "AM", 8: "FM"}      # 4: SSB with the narrow filter
 
     def __init__(self, name, port, now, version=0x0106):
         super().__init__(name, port, now)
@@ -258,6 +258,14 @@ def squelch_level(dbm):
     return max(0, min(255, round(140 - 2 * (dbm + 107))))
 
 
+def filter_centre(dial_hz, offset_hz, detector):
+    """Where a receiver's filter sits: beside the dial frequency by the
+    offset register in SSB (the sideband), on it in CW, where that register
+    is the pitch instead (the SDR unit's filter-centre register 0018 holds
+    the dial frequency itself in CW)."""
+    return dial_hz if detector == "CW" else dial_hz + offset_hz
+
+
 class Air:
     """Carriers on the air and what each receiver hears of them.
 
@@ -293,8 +301,8 @@ class Air:
         main_hz, sub_hz = r.vfo_hz("main"), r.vfo_hz("sub")
         if main_hz is None or not sdr.regs:
             return
-        m = self._heard(main_hz + sdr.main_offset_hz, sdr.main_width_hz)
-        s = self._heard(sub_hz + sdr.sub_offset_hz, sdr.sub_width_hz)
+        m = self._heard(filter_centre(main_hz, sdr.main_offset_hz, sdr.main_detector), sdr.main_width_hz)
+        s = self._heard(filter_centre(sub_hz, sdr.sub_offset_hz, sdr.sub_detector), sdr.sub_width_hz)
         rf = getattr(r.main, "rf", None)
         if rf is not None and main_hz < 60_000_000:
             m += rf.gain_db() - rf.AMP_DB["AMP1"]

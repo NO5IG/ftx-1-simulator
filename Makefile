@@ -15,5 +15,6 @@ test:
 	python3 system/t_fwupdate.py
 	python3 system/t_sdcard.py
 	python3 system/t_snapshot.py
+	python3 system/t_audio.py
 	python3 system/t_fwupdate_main.py
 .PHONY: test
