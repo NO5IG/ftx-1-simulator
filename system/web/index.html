@@ -318,7 +318,7 @@ async function poll() {
     const L = s.leds || {};
     $('ledmain').className = L.main_tx ? 'tx' : (L.main_busy ? 'busy' : '');
     $('ledsub').className = L.sub_tx ? 'tx' : (L.sub_busy ? 'busy' : '');
-    const ring = {vfo:'#2b62c9', memory:'#2fb86a', clar:'#d9822b'}[L.ring] || '#333';
+    const ring = {vfo:'#2b62c9', alt:'#8a5cf0', memory:'#2fb86a', clar:'#d9822b'}[L.ring] || '#333';
     document.querySelector('.knob.big').style.boxShadow = s.off ? '0 0 0 7px #101113, 0 0 0 9px #222' : `0 0 0 7px #101113, 0 0 0 9px ${ring}, 0 0 14px 6px ${ring}55, inset 0 1px 1px #666`;
     if (s.cat_tcp && s.cat_tcp.port) $('cattcp').textContent = `CAT tcp:${s.cat_tcp.port} (${s.cat_tcp.clients} client${s.cat_tcp.clients == 1 ? '' : 's'})`;
     if (s.log) { const el = $('log'); const t = s.log.join('\n'); if (el.textContent !== t) { el.textContent = t; el.scrollTop = el.scrollHeight; } }

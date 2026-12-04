@@ -103,7 +103,7 @@ Stand-ins:
 | `FontSubstitute` | the scalable font in the radio's flash, which the update package does not contain | draws the firmware's strings where the firmware puts them, in DejaVu Sans Condensed Bold. Soft-key legends, mode names, pop-ups and menu text therefore do not have Yaesu's letter shapes |
 
 Not present: the DSP unit's own audio processing, transmit audio and the microphone, USB, Bluetooth, GPS,
-the SPA-1 and tuners, battery operation.
+the SPA-1 amplifier and the tuners themselves, battery operation.
 
 ## The web front panel
 
@@ -150,11 +150,12 @@ changed in the running radio to try a patch before building a file.
 
 ## Status and limits
 
-* Verified by the test scripts (`main/t_board.py`, `sim/t_panel.py`, `system/t_units.py`,
-  `system/t_scope.py`, `system/t_sdcard.py`, `system/t_fwupdate.py`, `nix flake check`): boot to
-  the VFO screen, CAT, every key, dial and knobs, lock and power-off, PTT and CW key, transmit
-  meters, S-meters and scope from stations on the air, the microSD card with MENU SAVE, and a
-  DISPLAY firmware update from the card that boots afterwards.
+* Verified by the test scripts (`make test` runs them all; `nix flake check` a short boot): boot
+  to the VFO screen, CAT, every key, dial and knobs, lock and power-off, PTT and CW key, transmit
+  meters, S-meters, squelch, BUSY lamps and scope from stations on the air, the receive-audio
+  stand-in, memory channels and the quick memory bank from the panel, the microSD card (MENU and
+  MEM LIST save and load, FORMAT), an external unit on the accessory bus, snapshots, and
+  DISPLAY and MAIN firmware updates from the card.
 * [docs/ui-tour.md](docs/ui-tour.md) lists the screens that were walked and what each key does.
 * A MAIN update from the card goes through a model of the RX chip's built-in boot program
   (`system/rxboot.py`; the protocol is in [docs/firmware-update.md](docs/firmware-update.md)): a
@@ -162,8 +163,11 @@ changed in the running radio to try a patch before building a file.
   of the file found in the flash afterwards, and the radio restarted on it
   (`system/t_fwupdate_main.py --full`). That takes 343 simulated seconds, about an hour and a half
   of real time, so the test's default is a cut-down file and everyday work uses `--main FILE`.
-* Not exercised: MEM LIST save and load, MENU LOAD, FORMAT, screen capture, the APRS list screens,
-  updating the DSP, SDR and option units.
+* Not exercised: screen capture (what triggers it was not found), the APRS list screens, updating
+  the DSP, SDR and option units.
+* `Radio(spa1=True)` attaches a stand-in for a unit on the accessory bus that MAIN accepts
+  (`system/extbus.py`): it answers the version enquiries and polls, nothing more. It is not a
+  model of the SPA-1 amplifier, and the 100 W range was not reached with it.
 * Timing is exact and repeatable (virtual time counts executed instructions), but the processor
   speeds are round numbers, not measured from a radio.
 

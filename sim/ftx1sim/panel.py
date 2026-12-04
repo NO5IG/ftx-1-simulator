@@ -140,9 +140,11 @@ class Panel:
                                       high in receive and low while transmitting)
             bit 1  P6.12  sub_tx      SUB is the transmitter and transmitting (verified)
             bit 2  P5.2   sub_digital
-            MAIN blanks one side's group depending on a setting (0x1451 +
-            15519) that was not followed, which is why main_busy can read
-            off while MAIN's squelch is open.
+            A BUSY lamp only lights for a receiver in an FM mode: MAIN works
+            out squelch-open for those alone, so in SSB, CW and AM the lamp
+            is off whatever the signal.  A setting (0x1451 + 15519; 2 at
+            power-on) blanks the group of the receiver not in use when it is
+            0 or 1 (from the code at 0xFFED1C2B; not exercised).
         Byte 0x1E (0xFFEDABDA): the lamp around the main dial, bit 3 P6.4
         'vfo', bit 2 P6.9 'memory', bit 0 P6.8 'clar'; bits 1, 6, 7 (P6.5,
         P6.11, P6.13) were not seen on.
