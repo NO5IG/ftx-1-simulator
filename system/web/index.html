@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FTX-1 simulator</title>
+<style>
+  :root { --bg:#101114; --panel:#1f2126; --edge:#383c44; --text:#e6e8ec; --dim:#9aa1ad; --accent:#3d8bfd; --tx:#e5484d; --legend:#f1f2f4; --orange:#e9722e; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 system-ui, sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .sub { color: var(--dim); margin-bottom: 14px; }
+
+  /* ---- the radio ---------------------------------------------------- */
+  .radio { background: linear-gradient(#26282d, #17181b 30%, #121315); border:1px solid #000; border-radius:26px 26px 34px 34px;
+           padding:10px 22px 22px; box-shadow: inset 0 1px 0 #44474e, 0 10px 30px #0009; user-select:none; -webkit-user-select:none; }
+  .top { display:grid; grid-template-columns: 96px 1fr 330px; gap:14px; align-items:end; }
+  .topkeys { display:flex; gap:6px; padding:0 8px; }
+  .topkeys.right { padding:0; gap:8px; }
+  .tk { flex:1; text-align:center; }
+  .tk button { display:block; width:100%; height:16px; border-radius:5px 5px 2px 2px; padding:0; background:linear-gradient(#3a3d44,#22242a); border:1px solid #000; }
+  .tk.pill button { height:26px; border-radius:9px; }
+  .tk .lg { display:block; margin-top:3px; font-size:11px; font-weight:700; color:var(--legend); white-space:nowrap; letter-spacing:.02em; }
+  .tk.pill .lg { margin-top:-22px; pointer-events:none; position:relative; }
+  .boxed { border:1px solid var(--legend); border-radius:3px; padding:0 3px; font-size:9px; margin-left:3px; }
+  .brand { grid-column: 2; display:flex; gap:14px; align-items:baseline; padding:6px 10px 6px; font-style:italic; color:var(--orange); font-weight:800; }
+  .brand .y { font-family: Georgia, serif; font-size:17px; letter-spacing:.08em; }
+  .brand .m { font-size:11px; letter-spacing:.04em; }
+
+  .mid { display:grid; grid-template-columns: 96px 1fr 330px; gap:14px; align-items:stretch; }
+  .leftcol { display:flex; flex-direction:column; justify-content:space-between; align-items:center; padding:2px 0 8px; }
+  .leds .lbl { font-size:8px; }
+  .lbl { font-size:10px; font-weight:700; color:var(--legend); text-align:center; line-height:1.15; letter-spacing:.03em; }
+  .lcdwrap { background:#000; border-radius:14px; padding:10px; border:2px solid #050506; box-shadow: inset 0 0 0 1px #2a2c31; position:relative; align-self:center; }
+  #lcd { display:block; width:100%; aspect-ratio: 800/480; cursor:crosshair; background:#000; touch-action:none; border-radius:3px; }
+  #boot { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--dim); pointer-events:none; }
+
+  .rightcol { display:grid; grid-template-columns: 1fr 86px; gap:6px; }
+  .dialarea { position:relative; display:grid; grid-template-columns:1fr 64px 1fr; grid-template-rows:auto 1fr auto; gap:4px 6px; align-items:center; }
+  .leds { grid-column:2; grid-row:1; text-align:center; }
+  .leds i { display:inline-block; width:5px; height:12px; border-radius:2px; background:#2b2d33; margin:2px 2px 0; }
+  .leds i.tx { background:var(--tx); box-shadow:0 0 6px var(--tx); }
+  .leds i.busy { background:#3ddc6a; box-shadow:0 0 6px #3ddc6a; }
+  textarea { width:100%; height:74px; background:#15171b; color:var(--text); border:1px solid var(--edge); border-radius:6px; padding:6px 8px; font:13px ui-monospace, monospace; }
+  .dialwrap { grid-column:1 / 4; display:flex; justify-content:center; padding:2px 0; }
+  .knobcol { display:flex; flex-direction:column; justify-content:space-between; align-items:center; padding:0 0 8px; }
+
+  button { font:inherit; color:var(--text); cursor:pointer; }
+  .key { background:linear-gradient(#34373e,#1c1e22); border:1px solid #000; box-shadow: inset 0 1px 0 #555962; color:var(--legend);
+         font-weight:800; font-size:12px; letter-spacing:.03em; padding:10px 6px; border-radius:12px; }
+  .key.q { border-radius:14px 14px 14px 30px; } .key.c { border-radius:14px 14px 30px 14px; }
+  .key.b { border-radius:30px 14px 14px 14px; } .key.f { border-radius:14px 30px 14px 14px; }
+  .key.small { padding:8px 4px; font-size:11px; width:64px; }
+  .key.lock { color:var(--tx); width:74px; }
+  .key:disabled { opacity:.45; cursor:not-allowed; }
+  .key:active:not(:disabled), .tk button:active, .held { background:var(--accent) !important; }
+
+  .knob { --a:0deg; position:relative; border-radius:50%; background: radial-gradient(circle at 35% 30%, #4a4d55, #17181b 70%); border:2px solid #000;
+          box-shadow: 0 3px 8px #000a, inset 0 1px 1px #666; cursor:grab; touch-action:none; }
+  .knob::before { content:""; position:absolute; inset:0; border-radius:50%; transform:rotate(var(--a));
+          background: repeating-conic-gradient(#0000 0 9deg, #0006 9deg 12deg); mask: radial-gradient(circle, #0000 58%, #000 60%); -webkit-mask: radial-gradient(circle, #0000 58%, #000 60%); }
+  .knob::after { content:""; position:absolute; left:50%; top:9%; width:3px; height:16%; margin-left:-1.5px; background:#cfd3da; border-radius:2px;
+          transform-origin: 50% 256%; transform:rotate(var(--a)); }
+  .knob.small { width:62px; height:62px; }
+  .knob.big { width:206px; height:206px; background: radial-gradient(circle at 38% 30%, #3c3f46, #0c0d0f 72%);
+          box-shadow: 0 0 0 7px #101113, 0 0 0 9px #2b62c9, 0 0 14px 6px #2b62c955, inset 0 1px 1px #666; }
+  .knob.big::after { top:14%; width:26px; height:26px; margin-left:-13px; border-radius:50%; background: radial-gradient(circle at 40% 35%, #26282d, #050506);
+          transform-origin: 50% 285%; box-shadow: inset 0 1px 2px #000; }
+  .knob.pushed { filter:brightness(1.6); }
+
+  /* ---- the bench ---------------------------------------------------- */
+  .status { display:flex; gap:14px; flex-wrap:wrap; color:var(--dim); margin:12px 4px 0; font-variant-numeric: tabular-nums; }
+  .status b { color:var(--text); font-weight:600; }
+  .tx { color: var(--tx); font-weight:700; }
+  .cards { display:grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap:12px; margin-top:14px; }
+  .card { background:var(--panel); border:1px solid var(--edge); border-radius:10px; padding:12px; }
+  .card h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); margin:0 0 8px; }
+  .card button { background:#343943; border:1px solid var(--edge); border-radius:6px; padding:6px 10px; }
+  .card button:hover { background:#3d434f; }
+  .card button.down { background:var(--accent); border-color:var(--accent); }
+  .card button.ptt.down { background:var(--tx); border-color:var(--tx); }
+  .row { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; align-items:center; }
+  input[type=text], input[type=number] { background:#15171b; color:var(--text); border:1px solid var(--edge); border-radius:6px; padding:6px 8px; font:13px ui-monospace, monospace; }
+  input[type=text] { width:100%; } input[type=number] { width:76px; }
+  pre { margin:0; font:12px/1.4 ui-monospace, monospace; color:#c9ced8; white-space:pre-wrap; max-height:220px; overflow:auto; }
+  .hint { color:var(--dim); font-size:12px; margin-top:6px; }
+  @media (max-width: 900px) { .top, .mid { grid-template-columns: 70px 1fr; } .rightcol, .topkeys.right { grid-column: 1 / 3; } .brand { display:none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Yaesu FTX-1, simulated</h1>
+  <div class="sub">The radio's own DISPLAY and MAIN firmware on emulated processors. Click the screen to touch it. Keys: click, or right-click / shift-click for a long press (the boxed legend). Knobs: drag or use the mouse wheel; click the centre to push.</div>
+
+  <div class="radio" id="radio">
+    <div class="top">
+      <div></div>
+      <div class="topkeys">
+        <div class="tk"><button data-key="GM"></button><span class="lg">GM/<span class="boxed">X</span></span></div>
+        <div class="tk"><button data-key="S-DX"></button><span class="lg">S-DX</span></div>
+        <div class="tk"><button data-key="PMG"></button><span class="lg">PMG<span class="boxed">PW</span></span></div>
+        <div class="tk"><button data-key="MAG"></button><span class="lg">MAG<span class="boxed">BAND</span></span></div>
+        <div class="tk"><button data-key="N/W"></button><span class="lg">N/W<span class="boxed">MODE</span></span></div>
+      </div>
+      <div class="topkeys right">
+        <div class="tk pill"><button data-key="SPLIT"></button><span class="lg">◣<span class="boxed">SPLIT</span></span></div>
+        <div class="tk pill"><button data-key="V/M"></button><span class="lg">V/M<span class="boxed">MW</span></span></div>
+        <div class="tk pill"><button data-key="M>V"></button><span class="lg">M▸V<span class="boxed">MT</span></span></div>
+      </div>
+      <div class="brand"><span class="y">YAESU</span><span class="m">HF/VHF/UHF ALL MODE TRANSCEIVER &nbsp;FTX-1</span></div>
+    </div>
+
+    <div class="mid">
+      <div class="leftcol">
+        <div><div class="lbl">SUB DIAL</div><div class="knob small" data-knob="sub-dial" data-push="SUB-DIAL-PUSH" data-deg="18"></div></div>
+        <button class="key small lock" data-key="LOCK" title="LOCK: click to lock the dial; right-click or shift-click (a long press) switches the radio off, and any press switches it on again">⏻ LOCK</button>
+        <div><div class="lbl">SUB<br>AF/RF/SQL</div><div class="knob small" data-knob="sub-af" data-push="SUB-AF-PUSH" data-deg="18"></div></div>
+      </div>
+
+      <div class="lcdwrap"><img id="lcd" alt="LCD" draggable="false"><div id="boot">loading firmware…</div></div>
+
+      <div class="rightcol">
+        <div class="dialarea">
+          <button class="key q" data-key="QMB">QMB</button>
+          <div class="leds"><div class="lbl">BUSY/TX<br>SUB MAIN</div><i id="ledsub"></i><i id="ledmain"></i></div>
+          <button class="key c" data-key="CLAR">CLAR</button>
+          <div class="dialwrap"><div class="knob big" data-knob="dial" data-deg="4"></div></div>
+          <button class="key b" data-key="BACK">BACK</button>
+          <div></div>
+          <button class="key f" data-key="FINE">FINE<br>/FAST</button>
+        </div>
+        <div class="knobcol">
+          <div><div class="lbl">FUNC</div><div class="knob small" data-knob="func" data-push="FUNC" data-deg="18"></div></div>
+          <button class="key small" data-key="DISP">DISP</button>
+          <div><div class="lbl">MAIN<br>AF/RF/SQL</div><div class="knob small" data-knob="main-af" data-push="MAIN-AF-PUSH" data-deg="18"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="status">
+    <span>time <b id="t">0.0</b> s</span>
+    <span>speed <b id="speed">–</b>× real time</span>
+    <span>state <b id="status">starting</b></span>
+    <span id="txflag"></span>
+    <span id="cattcp"></span>
+  </div>
+
+  <div class="cards">
+    <div class="card">
+      <h2>Microphone and key</h2>
+      <div class="row">
+        <button class="ptt" id="ptt">PTT (hold)</button>
+        <button id="pttlock">PTT lock</button>
+        <button id="cwkey">CW key (hold)</button>
+      </div>
+      <div class="row">
+        <label>SWR <input type="number" id="swr" min="1" max="20" step="0.1" value="1.0"></label>
+        <label>drive % <input type="number" id="drive" min="0" max="100" step="5" value="100"></label>
+        <button id="ant">Set</button>
+      </div>
+      <div class="hint">The power amplifier is a stand-in: it delivers the selected power, times the drive, into a load with this SWR. For CW set <code>MD03;</code> and <code>BI1;</code> first.</div>
+    </div>
+    <div class="card">
+      <h2>On the air</h2>
+      <textarea id="stations" placeholder="one carrier per line: frequency in Hz, level in dBm&#10;7010000 -73&#10;145500000 -53"></textarea>
+      <div class="row"><button id="setstations">Set</button><button id="near">Three near the MAIN dial</button><button id="clearstations">Clear</button></div>
+      <div class="hint">Carriers appear on the band scope and move the S-meter of a receiver tuned to them (S9 is −73 dBm). No audio.</div>
+    </div>
+    <div class="card">
+      <h2>microSD card</h2>
+      <input type="text" id="sdpath" placeholder="a directory on this machine, e.g. ~/ftx1-card">
+      <div class="row"><button id="sdin">Insert</button><button id="sdout">Eject</button><span class="hint" id="sdstate"></span></div>
+      <pre id="sdfiles" style="max-height:90px"></pre>
+      <div class="hint">The directory's files become the card; what the radio writes comes back into it. Firmware files go in <code>FTX-1/</code>. After inserting, the radio is busy with the card for about 17 simulated seconds.</div>
+    </div>
+    <div class="card">
+      <h2>CAT</h2>
+      <form id="catform"><input type="text" id="cat" placeholder="FA014250000;   (Enter to send)" autocomplete="off"></form>
+      <div class="row">
+        <button data-cat="ID;">ID</button><button data-cat="FA;">FA?</button><button data-cat="FB;">FB?</button>
+        <button data-cat="MD0;">mode?</button><button data-cat="RM5;">PO</button><button data-cat="RM6;">SWR</button>
+        <button data-cat="FA014250000;">20 m</button><button data-cat="FA007100000;">40 m</button><button data-cat="FA145500000;">2 m</button>
+      </div>
+      <div class="hint">Replies appear in the log.</div>
+    </div>
+    <div class="card">
+      <h2>Log</h2>
+      <pre id="log"></pre>
+    </div>
+    <div class="card">
+      <h2>Radio</h2>
+      <div class="row"><button id="restart">Restart</button><button id="reset">Restart with blank settings</button></div>
+      <div class="hint">Holding the power key (right-click LOCK) switches the radio off the way the firmware does it; settings survive that, a restart, and stopping the server (they are kept in ~/.local/state/ftx1-sim). There is no DSP or SDR unit behind this panel yet: no audio, no scope, S-meters at full scale.</div>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const post = a => fetch('/input', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(a)});
+let frame = -1;
+
+// ---- keys: click = tap, shift-click or right-click = long press
+document.querySelectorAll('[data-key]').forEach(b => {
+  const send = long => { post({type:'key', name:b.dataset.key, long}); if (long) { b.classList.add('held'); setTimeout(() => b.classList.remove('held'), 500); } };
+  b.addEventListener('click', e => send(e.shiftKey));
+  b.addEventListener('contextmenu', e => { e.preventDefault(); send(true); });
+  b.title = b.title || b.dataset.key;
+});
+
+// ---- knobs: drag around the centre or wheel to turn; a click in the middle pushes
+document.querySelectorAll('.knob').forEach(k => {
+  const name = k.dataset.knob, per = +k.dataset.deg;
+  let angle = 0, acc = 0, last = null, moved = 0;
+  const turn = deg => {
+    angle += deg; acc += deg; k.style.setProperty('--a', angle + 'deg');
+    const steps = Math.trunc(acc / per);
+    if (steps) { acc -= steps * per; post({type:'knob', name, steps}); }
+  };
+  const ang = e => { const r = k.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI; };
+  k.addEventListener('pointerdown', e => { k.setPointerCapture(e.pointerId); last = ang(e); moved = 0; });
+  k.addEventListener('pointermove', e => {
+    if (last === null) return;
+    const a = ang(e); let d = a - last; if (d > 180) d -= 360; if (d < -180) d += 360;
+    last = a; moved += Math.abs(d); turn(d);
+  });
+  k.addEventListener('pointerup', e => {
+    const r = k.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    if (moved < 4) {
+      if (k.dataset.push && Math.hypot(dx, dy) < r.width * 0.3) {
+        post({type:'key', name:k.dataset.push, long:e.shiftKey}); k.classList.add('pushed'); setTimeout(() => k.classList.remove('pushed'), 200);
+      } else turn(dx < 0 ? -per : per);            // a click on the left or right half: one step
+    }
+    last = null;
+  });
+  k.addEventListener('wheel', e => { e.preventDefault(); turn(e.deltaY < 0 ? per : -per); }, {passive:false});
+  k.addEventListener('contextmenu', e => { e.preventDefault(); if (k.dataset.push) post({type:'key', name:k.dataset.push, long:true}); });
+  k.title = name + (k.dataset.push ? ' (click the centre to push, right-click to push and hold)' : '');
+});
+
+// ---- LCD: click = tap, hold 600 ms = long press
+const lcd = $('lcd'); let downAt = 0, downXY = null;
+const xy = e => { const r = lcd.getBoundingClientRect(); return {x: Math.round((e.clientX - r.left) * 800 / r.width), y: Math.round((e.clientY - r.top) * 480 / r.height)}; };
+lcd.addEventListener('pointerdown', e => { downAt = Date.now(); downXY = xy(e); });
+lcd.addEventListener('pointerup', () => { if (!downXY) return; post({type:'touch', x:downXY.x, y:downXY.y, long: Date.now() - downAt > 600}); downXY = null; });
+
+// ---- bench
+const ptt = $('ptt'); let locked = false;
+const setPtt = d => { ptt.classList.toggle('down', d); post({type:'ptt', down:d}); };
+ptt.addEventListener('pointerdown', () => setPtt(true));
+ptt.addEventListener('pointerup', () => { if (!locked) setPtt(false); });
+ptt.addEventListener('pointerleave', () => { if (!locked && ptt.classList.contains('down')) setPtt(false); });
+$('pttlock').onclick = () => { locked = !locked; $('pttlock').classList.toggle('down', locked); setPtt(locked); };
+const cw = $('cwkey'); const setKey = d => { cw.classList.toggle('down', d); post({type:'cwkey', down:d}); };
+cw.addEventListener('pointerdown', () => setKey(true));
+cw.addEventListener('pointerup', () => setKey(false));
+cw.addEventListener('pointerleave', () => { if (cw.classList.contains('down')) setKey(false); });
+$('sdin').onclick = () => post({type:'sd', action:'insert', path:$('sdpath').value});
+$('sdout').onclick = () => post({type:'sd', action:'eject'});
+const sendStations = () => {
+  const list = $('stations').value.split('\n').map(l => l.trim().split(/[\s,]+/)).filter(p => p.length >= 2 && !isNaN(+p[0]) && !isNaN(+p[1])).map(p => ({hz:+p[0], dbm:+p[1]}));
+  post({type:'stations', stations:list});
+};
+$('setstations').onclick = sendStations;
+$('clearstations').onclick = () => { $('stations').value = ''; sendStations(); };
+$('near').onclick = () => { const f = lastState.main_hz || 7000000; $('stations').value = `${f + 10000} -73\n${f - 40000} -53\n${f + 55000} -93`; sendStations(); };
+let lastState = {};
+$('ant').onclick = () => post({type:'antenna', swr:+$('swr').value, drive:+$('drive').value});
+$('catform').onsubmit = e => { e.preventDefault(); const v = $('cat').value.trim(); if (v) post({type:'cat', command:v}); $('cat').select(); };
+document.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => post({type:'cat', command:b.dataset.cat}));
+$('restart').onclick = () => { frame = -1; $('boot').style.display = 'flex'; post({type:'restart'}); };
+$('reset').onclick = () => { if (confirm('Restart with a blank settings memory (as after a full reset)?')) { frame = -1; $('boot').style.display = 'flex'; post({type:'restart', reset:true}); } };
+
+async function poll() {
+  try {
+    const s = await (await fetch('/state')).json();
+    $('t').textContent = (s.t || 0).toFixed(1);
+    $('speed').textContent = s.speed ? s.speed.toFixed(2) : '–';
+    $('status').textContent = s.status || '';
+    $('txflag').innerHTML = s.tx ? '<span class="tx">TRANSMIT</span>' : (s.ptt ? '<span class="tx">PTT</span>' : '');
+    lastState = s;
+    if (s.sd) {
+      $('sdstate').textContent = s.sd.present ? 'card in the slot' : 'slot empty';
+      if (s.sd.path && document.activeElement !== $('sdpath') && !$('sdpath').value) $('sdpath').value = s.sd.path;
+      $('sdfiles').textContent = s.sd.files.map(f => `${f[0]}  ${f[1]}`).join('\n');
+    }
+    const L = s.leds || {};
+    $('ledmain').className = L.main_tx ? 'tx' : (L.main_busy ? 'busy' : '');
+    $('ledsub').className = L.sub_tx ? 'tx' : (L.sub_busy ? 'busy' : '');
+    const ring = {vfo:'#2b62c9', memory:'#2fb86a', clar:'#d9822b'}[L.ring] || '#333';
+    document.querySelector('.knob.big').style.boxShadow = s.off ? '0 0 0 7px #101113, 0 0 0 9px #222' : `0 0 0 7px #101113, 0 0 0 9px ${ring}, 0 0 14px 6px ${ring}55, inset 0 1px 1px #666`;
+    if (s.cat_tcp && s.cat_tcp.port) $('cattcp').textContent = `CAT tcp:${s.cat_tcp.port} (${s.cat_tcp.clients} client${s.cat_tcp.clients == 1 ? '' : 's'})`;
+    if (s.log) { const el = $('log'); const t = s.log.join('\n'); if (el.textContent !== t) { el.textContent = t; el.scrollTop = el.scrollHeight; } }
+    if (s.frame !== undefined && s.frame !== frame && s.frame > 0) { frame = s.frame; $('lcd').src = '/lcd.png?' + frame; $('boot').style.display = 'none'; }
+  } catch (e) { $('status').textContent = 'no connection to the simulator'; }
+  setTimeout(poll, 400);
+}
+poll();
+</script>
+</body>
+</html>
